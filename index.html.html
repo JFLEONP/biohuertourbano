@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa Área de Influencia — BioHuerto Urbano S.A.S.</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #F4F1EB;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ── Encabezado ── */
+  header {
+    background: #1F4E79;
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  .logo-circle {
+    width: 44px; height: 44px;
+    background: #27500A;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .header-text h1 {
+    font-size: 17px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .header-text p {
+    font-size: 12px; opacity: 0.8; margin-top: 2px;
+  }
+  .badge-unad {
+    margin-left: auto;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  /* ── Contenedor principal ── */
+  .main {
+    display: flex;
+    flex: 1;
+    height: calc(100vh - 62px);
+  }
+
+  /* ── Panel lateral ── */
+  .sidebar {
+    width: 290px;
+    background: #fff;
+    border-right: 1px solid #D9D0BC;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .sidebar-section {
+    padding: 16px 18px;
+    border-bottom: 1px solid #EDE9E0;
+  }
+  .sidebar-section:last-child { border-bottom: none; }
+
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #888780;
+    margin-bottom: 10px;
+  }
+
+  /* Tarjetas de localidad */
+  .loc-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-bottom: 6px;
+    border: 1.5px solid transparent;
+  }
+  .loc-card:hover { background: #F4F1EB; }
+  .loc-card.active { background: #EAF3DE; border-color: #639922; }
+
+  .loc-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    margin-top: 3px;
+    flex-shrink: 0;
+    border: 2px solid rgba(0,0,0,0.15);
+  }
+  .loc-card-text h3 { font-size: 13px; font-weight: 600; color: #2C2C2A; }
+  .loc-card-text p  { font-size: 11px; color: #5F5E5A; margin-top: 2px; line-height: 1.4; }
+
+  /* Leyenda colores */
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: #444441;
+    margin-bottom: 6px;
+  }
+  .legend-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.2); flex-shrink: 0;
+  }
+
+  /* Info empresa */
+  .info-row {
+    display: flex; gap: 6px;
+    font-size: 12px; color: #444441;
+    margin-bottom: 7px; align-items: flex-start;
+  }
+  .info-row .info-icon { flex-shrink: 0; margin-top: 1px; }
+  .info-row strong { color: #1F4E79; }
+
+  /* ODS badges */
+  .ods-grid {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .ods-badge {
+    padding: 3px 9px; border-radius: 12px;
+    font-size: 11px; font-weight: 600;
+  }
+
+  /* Instrucción captura */
+  .capture-tip {
+    background: #EAF3DE;
+    border-left: 3px solid #639922;
+    border-radius: 0 6px 6px 0;
+    padding: 10px 12px;
+    font-size: 11px;
+    color: #27500A;
+    line-height: 1.5;
+  }
+  .capture-tip strong { display: block; margin-bottom: 4px; font-size: 12px; }
+
+  /* ── Mapa ── */
+  #map {
+    flex: 1;
+    z-index: 1;
+  }
+
+  /* Popup personalizado */
+  .custom-popup .leaflet-popup-content-wrapper {
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    border: none;
+    padding: 0;
+    overflow: hidden;
+  }
+  .custom-popup .leaflet-popup-content {
+    margin: 0;
+    width: 240px !important;
+  }
+  .popup-header {
+    padding: 10px 14px 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .popup-body {
+    padding: 10px 14px 12px;
+    font-size: 12px;
+    color: #2C2C2A;
+    line-height: 1.5;
+    background: #fff;
+  }
+  .popup-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-circle">🌱</div>
+  <div class="header-text">
+    <h1>BioHuerto Urbano S.A.S. — Área de Influencia</h1>
+    <p>Geografía Económica 105033 · UNAD · Grupo 14 · Juan Felipe León Pulido</p>
+  </div>
+  <div class="badge-unad">Bogotá D.C. · 2026</div>
+</header>
+
+<div class="main">
+
+  <!-- ── PANEL LATERAL ── -->
+  <div class="sidebar">
+
+    <!-- Localidades -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Localidades del área de influencia</div>
+
+      <div class="loc-card" id="card-chapinero" onclick="flyTo(4.6548,-74.0553,15,'chapinero')">
+        <div class="loc-dot" style="background:#639922;"></div>
+        <div class="loc-card-text">
+          <h3>🏭 Chapinero — Sede principal</h3>
+          <p>Alta densidad de restaurantes, edificios con terrazas y consumidores de productos orgánicos.</p>
+        </div>
+      </div>
+
+      <div class="loc-card" id="card-usaquen" onclick="flyTo(4.7033,-74.0329,15,'usaquen')">
+        <div class="loc-dot" style="background:#1D9E75;"></div>
+        <div class="loc-card-text">
+          <h3>Usaquén</h3>
+          <p>Hogares estrato 4 y 5 con alta demanda de productos orgánicos premium.</p>
+        </div>
+      </div>
+
+      <div class="loc-card" id="card-barriosunidos" onclick="flyTo(4.6745,-74.0720,15,'barriosunidos')">
+        <div class="loc-dot" style="background:#185FA5;"></div>
+        <div class="loc-card-text">
+          <h3>Barrios Unidos</h3>
+          <p>Zona residencial con creciente mercado de alimentación saludable.</p>
+        </div>
+      </div>
+
+      <div class="loc-card" id="card-teusaquillo" onclick="flyTo(4.6423,-74.0907,15,'teusaquillo')">
+        <div class="loc-dot" style="background:#BA7517;"></div>
+        <div class="loc-card-text">
+          <h3>Teusaquillo</h3>
+          <p>Universidades, instituciones educativas y comunidades organizadas.</p>
+        </div>
+      </div>
+
+      <button onclick="resetView()" style="width:100%;margin-top:6px;padding:8px;background:#1F4E79;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
+        🗺️ Ver todas las localidades
+      </button>
+    </div>
+
+    <!-- Leyenda -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Leyenda</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#639922;"></div> Chapinero — Sede principal</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1D9E75;"></div> Usaquén</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#185FA5;"></div> Barrios Unidos</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#BA7517;"></div> Teusaquillo</div>
+    </div>
+
+    <!-- Info empresa -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Información de la empresa</div>
+      <div class="info-row"><span class="info-icon">🏢</span><span><strong>Empresa:</strong> BioHuerto Urbano S.A.S.</span></div>
+      <div class="info-row"><span class="info-icon">📍</span><span><strong>Ciudad:</strong> Bogotá D.C., Colombia</span></div>
+      <div class="info-row"><span class="info-icon">🌿</span><span><strong>Sector:</strong> Agricultura urbana hidropónica · Economía circular</span></div>
+      <div class="info-row"><span class="info-icon">👥</span><span><strong>Población objetivo:</strong> ~1.200.000 hab. en área de influencia</span></div>
+      <div class="info-row"><span class="info-icon">🎓</span><span><strong>Curso:</strong> Geografía Económica 105033 · UNAD · Grupo 14</span></div>
+    </div>
+
+    <!-- ODS -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">ODS vinculados</div>
+      <div class="ods-grid">
+        <span class="ods-badge" style="background:#DDA63A;color:#fff;">ODS 2 Hambre Cero</span>
+        <span class="ods-badge" style="background:#FD9D24;color:#fff;">ODS 11 Ciudades Sostenibles</span>
+        <span class="ods-badge" style="background:#BF8B2E;color:#fff;">ODS 12 Producción Responsable</span>
+        <span class="ods-badge" style="background:#3F7E44;color:#fff;">ODS 13 Acción Climática</span>
+      </div>
+    </div>
+
+    <!-- Tip captura -->
+    <div class="sidebar-section">
+      <div class="capture-tip">
+        <strong>📸 Cómo usar este mapa</strong>
+        Haz clic en cada localidad del panel para centrar el mapa. Usa la rueda del mouse para hacer zoom. Presiona <kbd>F11</kbd> para pantalla completa y luego toma una captura de pantalla para insertar en tu documento Word o foro UNAD.
+      </div>
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- ── MAPA ── -->
+  <div id="map"></div>
+
+</div><!-- /main -->
+
+<script>
+// ── Inicializar mapa centrado en el área de influencia ──
+const map = L.map('map', {
+  center: [4.672, -74.062],
+  zoom: 13,
+  zoomControl: true
+});
+
+// Capa base OpenStreetMap
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19
+}).addTo(map);
+
+// ── Datos de localidades ──
+const localidades = {
+  chapinero: {
+    lat: 4.6548, lng: -74.0553,
+    nombre: 'Chapinero',
+    subtitulo: 'Sede Principal',
+    descripcion: 'Epicentro de operaciones de BioHuerto Urbano. Alta concentración de restaurantes de cocina de autor, cafeterías especializadas y edificios residenciales con terrazas aprovechables.',
+    tag: '🏭 Sede principal',
+    tagColor: '#639922',
+    color: '#639922',
+    radio: 1200
+  },
+  usaquen: {
+    lat: 4.7033, lng: -74.0329,
+    nombre: 'Usaquén',
+    subtitulo: 'Zona de influencia norte',
+    descripcion: 'Concentra hogares de estratos 4 y 5 con alta disposición a pagar precios premium por productos orgánicos locales y de origen verificable.',
+    tag: '🌿 Mercado premium',
+    tagColor: '#1D9E75',
+    color: '#1D9E75',
+    radio: 1400
+  },
+  barriosunidos: {
+    lat: 4.6745, lng: -74.0720,
+    nombre: 'Barrios Unidos',
+    subtitulo: 'Zona de influencia noroeste',
+    descripcion: 'Zona residencial en crecimiento con demanda sostenida de alimentos saludables. Espacios en terrazas y azoteas aptos para instalación de sistemas hidropónicos.',
+    tag: '🏘️ Zona residencial',
+    tagColor: '#185FA5',
+    color: '#185FA5',
+    radio: 1000
+  },
+  teusaquillo: {
+    lat: 4.6423, lng: -74.0907,
+    nombre: 'Teusaquillo',
+    subtitulo: 'Zona de influencia centro-oeste',
+    descripcion: 'Localidad con alta densidad de universidades, institutos educativos y comunidades organizadas. Mercado clave para talleres de agricultura urbana y programas de RSE.',
+    tag: '🎓 Hub educativo',
+    tagColor: '#BA7517',
+    color: '#BA7517',
+    radio: 1100
+  }
+};
+
+// ── Crear marcadores y círculos ──
+const markers = {};
+const circles = {};
+
+function crearIcono(color, esMain) {
+  const size = esMain ? 20 : 16;
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      width:${size}px;height:${size}px;
+      background:${color};
+      border:3px solid #fff;
+      border-radius:50%;
+      box-shadow:0 2px 8px rgba(0,0,0,0.35);
+      ${esMain ? 'outline:2px solid ' + color + ';outline-offset:3px;' : ''}
+    "></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size/2, size/2]
+  });
+}
+
+Object.entries(localidades).forEach(([key, loc]) => {
+  const esMain = key === 'chapinero';
+
+  // Círculo de área
+  circles[key] = L.circle([loc.lat, loc.lng], {
+    radius: loc.radio,
+    fillColor: loc.color,
+    fillOpacity: 0.12,
+    color: loc.color,
+    weight: 2,
+    dashArray: esMain ? null : '6,4'
+  }).addTo(map);
+
+  // Marcador
+  markers[key] = L.marker([loc.lat, loc.lng], {
+    icon: crearIcono(loc.color, esMain)
+  }).addTo(map);
+
+  // Popup
+  markers[key].bindPopup(`
+    <div>
+      <div class="popup-header" style="background:${loc.color};">
+        ${loc.nombre}${esMain ? ' ⭐' : ''}
+      </div>
+      <div class="popup-body">
+        <strong style="color:${loc.color};">${loc.subtitulo}</strong><br/>
+        <span style="margin-top:6px;display:block;">${loc.descripcion}</span>
+        <span class="popup-tag" style="background:${loc.color}20;color:${loc.color};border:1px solid ${loc.color}50;">${loc.tag}</span>
+      </div>
+    </div>
+  `, { className: 'custom-popup', maxWidth: 260 });
+
+  // Click en marcador activa tarjeta lateral
+  markers[key].on('click', () => activarCard(key));
+});
+
+// ── Polígono del área total de influencia ──
+const poligonoInfluencia = L.polygon([
+  [4.745, -74.010], [4.720, -74.020], [4.700, -74.015],
+  [4.680, -74.020], [4.665, -74.030], [4.655, -74.040],
+  [4.640, -74.060], [4.625, -74.085], [4.620, -74.105],
+  [4.630, -74.120], [4.650, -74.115], [4.670, -74.110],
+  [4.690, -74.095], [4.700, -74.075], [4.710, -74.060],
+  [4.720, -74.045], [4.735, -74.030], [4.748, -74.018]
+], {
+  color: '#1F4E79',
+  weight: 2,
+  dashArray: '8,6',
+  fillColor: '#1F4E79',
+  fillOpacity: 0.05
+}).addTo(map);
+
+poligonoInfluencia.bindTooltip('Área total de influencia — BioHuerto Urbano', {
+  permanent: false, direction: 'center',
+  className: 'leaflet-tooltip'
+});
+
+// ── Etiquetas de localidades en el mapa ──
+Object.entries(localidades).forEach(([key, loc]) => {
+  L.marker([loc.lat + 0.008, loc.lng], {
+    icon: L.divIcon({
+      className: '',
+      html: `<div style="
+        background:${loc.color};
+        color:#fff;
+        font-size:11px;
+        font-weight:700;
+        padding:3px 8px;
+        border-radius:12px;
+        white-space:nowrap;
+        box-shadow:0 1px 4px rgba(0,0,0,0.25);
+        font-family:Arial,sans-serif;
+      ">${loc.nombre}</div>`,
+      iconAnchor: [40, 0]
+    })
+  }).addTo(map);
+});
+
+// ── Funciones de navegación ──
+function flyTo(lat, lng, zoom, key) {
+  map.flyTo([lat, lng], zoom, { duration: 1.2 });
+  setTimeout(() => {
+    markers[key].openPopup();
+    activarCard(key);
+  }, 1300);
+}
+
+function activarCard(key) {
+  document.querySelectorAll('.loc-card').forEach(c => c.classList.remove('active'));
+  const card = document.getElementById('card-' + key);
+  if (card) card.classList.add('active');
+}
+
+function resetView() {
+  map.flyTo([4.672, -74.062], 13, { duration: 1.2 });
+  document.querySelectorAll('.loc-card').forEach(c => c.classList.remove('active'));
+}
+
+// ── Nota pie en el mapa ──
+const creditos = L.control({ position: 'bottomleft' });
+creditos.onAdd = () => {
+  const div = L.DomUtil.create('div');
+  div.innerHTML = `<div style="
+    background:rgba(255,255,255,0.92);
+    padding:6px 10px;
+    border-radius:6px;
+    font-size:10px;
+    color:#444;
+    max-width:320px;
+    line-height:1.4;
+    border:0.5px solid #ccc;
+    font-family:Arial,sans-serif;
+  ">
+    <strong>Figura 1.</strong> Mapa del área de influencia de BioHuerto Urbano S.A.S., Bogotá D.C.<br/>
+    Fuente: © OpenStreetMap contributors (2026). Elaboración propia.
+  </div>`;
+  return div;
+};
+creditos.addTo(map);
+</script>
+</body>
+</html>
